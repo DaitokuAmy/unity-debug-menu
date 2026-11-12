@@ -50,6 +50,16 @@ namespace UnityDebugMenu {
         public static List<GUILayoutOption> LabelFieldGuiLayoutOptions { get; set; } = new();
 
         /// <summary>
+        /// Domain Reloadが無効な場合もstaticフィールドを初期状態に戻す
+        /// </summary>
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        private static void ResetStaticState() {
+            Filters.Clear();
+            LabelFieldWidth = 150.0f;
+            LabelFieldGuiLayoutOptions = new List<GUILayoutOption>();
+        }
+
+        /// <summary>
         /// ラベルと値のフィールド描画
         /// </summary>
         /// <param name="label">左辺に表示されるラベル</param>

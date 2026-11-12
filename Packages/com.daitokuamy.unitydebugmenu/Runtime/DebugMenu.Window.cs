@@ -14,6 +14,14 @@ namespace UnityDebugMenu {
         private static int s_nextWindowID = 0;
 
         /// <summary>
+        /// Window関連のstaticフィールドを初期状態に戻す
+        /// </summary>
+        private static void ResetWindowStaticState() {
+            s_nextWindowID = 0;
+            Window.ResetStaticState();
+        }
+
+        /// <summary>
         /// デバッグウィンドウクラス
         /// </summary>
         public class Window {
@@ -28,6 +36,13 @@ namespace UnityDebugMenu {
 
             // デフォルトのウィンドウサイズ
             private static Rect? s_defaultRect = null;
+
+            /// <summary>
+            /// Windowのstaticフィールドを初期状態に戻す
+            /// </summary>
+            internal static void ResetStaticState() {
+                s_defaultRect = null;
+            }
 
             public static Rect DefaultRect {
                 get {

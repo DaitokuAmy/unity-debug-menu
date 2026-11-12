@@ -75,20 +75,29 @@ namespace UnityDebugMenu {
                     return s_instance;
                 }
 
-#if UNITY_EDITOR
                 var config = Resources.FindObjectsOfTypeAll<DebugMenuConfig>().FirstOrDefault();
+#if UNITY_EDITOR
                 if (config != null) {
                     var preloadedAssets = PlayerSettings.GetPreloadedAssets().ToList();
-                    preloadedAssets.Add(config);
-                    PlayerSettings.SetPreloadedAssets(preloadedAssets.ToArray());
-                    AssetDatabase.SaveAssets();
+                    if (!preloadedAssets.Contains(config)) {
+                        preloadedAssets.Add(config);
+                        PlayerSettings.SetPreloadedAssets(preloadedAssets.ToArray());
+                        AssetDatabase.SaveAssets();
+                    }
                 }
-
-                s_instance = config;
 #endif
 
+                s_instance = config;
                 return s_instance;
             }
+        }
+
+        /// <summary>
+        /// Domain Reloadが無効な場合もstaticフィールドを初期状態に戻す
+        /// </summary>
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        private static void ResetStaticState() {
+            s_instance = null;
         }
 
         /// <summary>エディタ用のGUIScale</summary>

@@ -87,6 +87,15 @@ namespace UnityDebugMenu {
             }
         }
 
+        /// <summary>
+        /// Domain Reloadが無効な場合もstaticフィールドを初期状態に戻す
+        /// </summary>
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        private static void ResetStaticState() {
+            s_instance = null;
+            ResetWindowStaticState();
+        }
+
         /// <summary>表示モード</summary>
         internal Mode ViewMode { get; set; }
         /// <summary>GUI描画用スキン</summary>
