@@ -75,16 +75,21 @@ namespace UnityDebugMenu {
                     return s_instance;
                 }
 
-                var config = Resources.FindObjectsOfTypeAll<DebugMenuConfig>().FirstOrDefault();
 #if UNITY_EDITOR
+                var preloadedAssets = PlayerSettings.GetPreloadedAssets();
+                var config = preloadedAssets.OfType<DebugMenuConfig>().FirstOrDefault();
+                if (config == null) {
+                    config = Resources.FindObjectsOfTypeAll<DebugMenuConfig>().FirstOrDefault();
+                }
+
                 if (config != null) {
-                    var preloadedAssets = PlayerSettings.GetPreloadedAssets().ToList();
                     if (!preloadedAssets.Contains(config)) {
-                        preloadedAssets.Add(config);
-                        PlayerSettings.SetPreloadedAssets(preloadedAssets.ToArray());
+                        PlayerSettings.SetPreloadedAssets(preloadedAssets.Append(config).ToArray());
                         AssetDatabase.SaveAssets();
                     }
                 }
+#else
+                var config = Resources.FindObjectsOfTypeAll<DebugMenuConfig>().FirstOrDefault();
 #endif
 
                 s_instance = config;

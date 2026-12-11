@@ -184,18 +184,7 @@ namespace UnityDebugMenu {
         /// <param name="windowRect">Windowの位置/サイズ</param>
         /// <param name="enableScrollBar">スクロールバーを表示するか</param>
         public static ItemHandle AddWindowItem(string path, DrawHandler onDraw, Rect windowRect, bool enableScrollBar = true) {
-#if !USE_UNITY_DEBUG_MENU
-            return ItemHandle.Empty;
-#else
-            if (Instance == null || !Application.isPlaying) {
-                return ItemHandle.Empty;
-            }
-
-            var splitPaths = path.Split('/');
-            var window = new Window(splitPaths[splitPaths.Length - 1], onDraw, windowRect,
-                enableScrollBar);
-            return AddItem(path, _ => window.Open(path), _ => window.Close());
-#endif
+            return AddWindowItem(path, null, onDraw, null, windowRect, enableScrollBar);
         }
 
         /// <summary>
@@ -204,11 +193,7 @@ namespace UnityDebugMenu {
         /// <param name="path">追加するパス</param>
         /// <param name="onDraw">描画処理</param>
         public static ItemHandle AddWindowItem(string path, DrawHandler onDraw) {
-#if !USE_UNITY_DEBUG_MENU
-            return ItemHandle.Empty;
-#else
-            return AddWindowItem(path, onDraw, Window.DefaultRect);
-#endif
+            return AddWindowItem(path, onDraw, Vector2.one);
         }
 
         /// <summary>
@@ -218,12 +203,7 @@ namespace UnityDebugMenu {
         /// <param name="onDraw">描画処理</param>
         /// <param name="windowScale">Windowのサイズに対するスケール値</param>
         public static ItemHandle AddWindowItem(string path, DrawHandler onDraw, Vector2 windowScale) {
-#if !USE_UNITY_DEBUG_MENU
-            return ItemHandle.Empty;
-#else
-            var defaultRect = Window.DefaultRect;
-            return AddWindowItem(path, onDraw, new Rect(defaultRect.min, new Vector2(defaultRect.width * windowScale.x, defaultRect.height * windowScale.y)));
-#endif
+            return AddWindowItem(path, null, onDraw, null, windowScale);
         }
 
         /// <summary>
@@ -236,6 +216,11 @@ namespace UnityDebugMenu {
         /// <param name="windowRect">Windowのサイズを表すRect</param>
         /// <param name="enableScrollBar">Scrollbarを使うか</param>
         public static ItemHandle AddWindowItem(string path, DrawHeaderHandler onDrawHeader, DrawHandler onDraw, DrawFooterHandler onDrawFooter, Rect windowRect, bool enableScrollBar = true) {
+            return RegisterWindowItem(path, onDrawHeader, onDraw, onDrawFooter, windowRect, enableScrollBar, null);
+        }
+
+        private static ItemHandle RegisterWindowItem(string path, DrawHeaderHandler onDrawHeader, DrawHandler onDraw,
+            DrawFooterHandler onDrawFooter, Rect windowRect, bool enableScrollBar, Vector2? windowScale) {
 #if !USE_UNITY_DEBUG_MENU
             return ItemHandle.Empty;
 #else
@@ -244,8 +229,10 @@ namespace UnityDebugMenu {
             }
 
             var splitPaths = path.Split('/');
-            var window = new Window(splitPaths[splitPaths.Length - 1], onDrawHeader, onDraw, onDrawFooter,
-                windowRect, enableScrollBar);
+            var title = splitPaths[splitPaths.Length - 1];
+            var window = windowScale is Vector2 scale
+                ? new Window(title, onDrawHeader, onDraw, onDrawFooter, scale)
+                : new Window(title, onDrawHeader, onDraw, onDrawFooter, windowRect, enableScrollBar);
             return AddItem(path, _ => window.Open(path), _ => window.Close());
 #endif
         }
@@ -258,11 +245,7 @@ namespace UnityDebugMenu {
         /// <param name="onDraw">GUI描画用コールバック</param>
         /// <param name="onDrawFooter">フッター部分のGUI描画用コール</param>
         public static ItemHandle AddWindowItem(string path, DrawHeaderHandler onDrawHeader, DrawHandler onDraw, DrawFooterHandler onDrawFooter) {
-#if !USE_UNITY_DEBUG_MENU
-            return ItemHandle.Empty;
-#else
-            return AddWindowItem(path, onDrawHeader, onDraw, onDrawFooter, Window.DefaultRect);
-#endif
+            return AddWindowItem(path, onDrawHeader, onDraw, onDrawFooter, Vector2.one);
         }
 
         /// <summary>
@@ -274,12 +257,7 @@ namespace UnityDebugMenu {
         /// <param name="onDrawFooter">フッター部分のGUI描画用コール</param>
         /// <param name="windowScale">Windowのサイズに対するスケール値</param>
         public static ItemHandle AddWindowItem(string path, DrawHeaderHandler onDrawHeader, DrawHandler onDraw, DrawFooterHandler onDrawFooter, Vector2 windowScale) {
-#if !USE_UNITY_DEBUG_MENU
-            return ItemHandle.Empty;
-#else
-            var defaultRect = Window.DefaultRect;
-            return AddWindowItem(path, onDrawHeader, onDraw, onDrawFooter, new Rect(defaultRect.min, new Vector2(defaultRect.width * windowScale.x, defaultRect.height * windowScale.y)));
-#endif
+            return RegisterWindowItem(path, onDrawHeader, onDraw, onDrawFooter, default, true, windowScale);
         }
 
         /// <summary>
@@ -500,7 +478,8 @@ namespace UnityDebugMenu {
         /// メニューの描画
         /// </summary>
         private void DrawMenu() {
-            GUILayout.BeginVertical("Box", GUILayout.Width(ScreenRect.width));
+            var panelStyle = DebugGuiSkin.FindStyle("menupanel") ?? DebugGuiSkin.box;
+            GUILayout.BeginVertical(panelStyle, GUILayout.Width(ScreenRect.width));
 
             DrawHeader();
 
@@ -696,6 +675,11 @@ namespace UnityDebugMenu {
         /// </summary>
         private void SetMenuVisible(bool isVisible) {
             _visible = isVisible;
+            if (!isVisible && _debugWindows != null) {
+                foreach (var window in _debugWindows) {
+                    window?.CancelResize();
+                }
+            }
 
             // バックグラウンドのアクティブ状態反映
             _onChangeActiveBackground?.Invoke(_visible && _backgroundActive);
@@ -726,28 +710,30 @@ namespace UnityDebugMenu {
             return;
 #endif
 
-            // 描画開始
-            BeginDraw();
+            var previousSkin = GUI.skin;
+            GUI.skin = DebugGuiSkin ?? previousSkin;
+            try {
+                BeginDraw();
 
-            using (new GUILayout.HorizontalScope()) {
-                // SafeArea
-                GUILayout.Space(ScreenRect.xMin);
-
-                using (new GUILayout.VerticalScope()) {
+                using (new GUILayout.HorizontalScope()) {
                     // SafeArea
-                    GUILayout.Space(ScreenRect.yMin);
+                    GUILayout.Space(ScreenRect.xMin);
 
-                    if (_visible) {
-                        // メニュー描画
-                        DrawMenu();
-                        // ウィンドウ描画
-                        DrawWindow();
+                    using (new GUILayout.VerticalScope()) {
+                        // SafeArea
+                        GUILayout.Space(ScreenRect.yMin);
+
+                        if (_visible) {
+                            DrawMenu();
+                            DrawWindow();
+                        }
                     }
                 }
             }
-
-            // 描画終了
-            EndDraw();
+            finally {
+                GUI.skin = previousSkin;
+                EndDraw();
+            }
         }
     }
 }
