@@ -252,6 +252,19 @@ namespace UnityDebugMenu {
             /// <summary>
             /// GUI.Windowイベント
             /// </summary>
+            private void DrawContent(Rect contentRect, float scrollbarWidth) {
+                var previousWidth = DebugMenuUtil.ArrowFieldContentWidth;
+                var padding = Instance.DebugGuiSkin.label.margin.horizontal;
+                DebugMenuUtil.ArrowFieldContentWidth = Mathf.Max(1f,
+                    contentRect.width - _windowStyle.padding.horizontal - scrollbarWidth - padding);
+                try {
+                    OnDraw?.Invoke(contentRect);
+                }
+                finally {
+                    DebugMenuUtil.ArrowFieldContentWidth = previousWidth;
+                }
+            }
+
             private void OnWindow(int id) {
                 using (new GUILayout.VerticalScope()) {
                     // 閉じるボタン描画
@@ -272,12 +285,14 @@ namespace UnityDebugMenu {
 
                         using (var scope = new GUILayout.ScrollViewScope(_scrollBarPos, skinScroll,
                                    Instance.DebugGuiSkin.verticalScrollbar)) {
-                            OnDraw?.Invoke(contentRect);
+                            var scrollbar = Instance.DebugGuiSkin.verticalScrollbar;
+                            DrawContent(contentRect, Mathf.Max(scrollbar.fixedWidth, scrollbar.CalcSize(GUIContent.none).x)
+                                + scrollbar.margin.left);
                             _scrollBarPos = scope.scrollPosition;
                         }
                     }
                     else {
-                        OnDraw?.Invoke(contentRect);
+                        DrawContent(contentRect, 0f);
                     }
 
                     OnDrawFooter?.Invoke(contentRect);

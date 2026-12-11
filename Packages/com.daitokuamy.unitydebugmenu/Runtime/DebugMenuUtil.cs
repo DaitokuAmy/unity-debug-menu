@@ -44,6 +44,63 @@ namespace UnityDebugMenu {
         // フィルター
         private static readonly Dictionary<string, string> Filters = new();
 
+        internal static float? ArrowFieldContentWidth { get; set; }
+
+        private static T ArrowLabelValueField<T>(string label, Func<T> draw, GUILayoutOption[] options) {
+            using (new GUILayout.HorizontalScope(options)) {
+                using (new GUILayout.VerticalScope(GUILayout.Width(LabelFieldWidth), GUILayout.ExpandHeight(true))) {
+                    GUILayout.FlexibleSpace();
+                    GUILayout.Label(label, LabelFieldGuiLayoutOptions
+                        .Concat(new[] { GUILayout.Width(LabelFieldWidth) }).ToArray());
+                    GUILayout.FlexibleSpace();
+                }
+
+                return draw();
+            }
+        }
+
+        private static bool DrawArrowButton(string text) {
+            using (new GUILayout.VerticalScope(GUILayout.ExpandWidth(false), GUILayout.ExpandHeight(true))) {
+                GUILayout.FlexibleSpace();
+                var clicked = GUILayout.Button(text, GUILayout.ExpandWidth(false));
+                GUILayout.FlexibleSpace();
+                return clicked;
+            }
+        }
+
+        private static void DrawArrowCount(string count) {
+            using (new GUILayout.VerticalScope(GUILayout.ExpandWidth(false), GUILayout.ExpandHeight(true))) {
+                GUILayout.FlexibleSpace();
+                GUILayout.Label(count, GUI.skin.box, GUILayout.ExpandWidth(false));
+                GUILayout.FlexibleSpace();
+            }
+        }
+
+        private static void DrawArrowValue(string value, string count, GUIStyle style) {
+            var wrappedStyle = new GUIStyle(style ?? GUI.skin.label) {
+                wordWrap = true,
+                fixedHeight = 0,
+                fixedWidth = 0
+            };
+            if (ArrowFieldContentWidth is float contentWidth) {
+                var buttonStyle = GUI.skin.button;
+                var countStyle = GUI.skin.box;
+                var controlsWidth = buttonStyle.CalcSize(new GUIContent("<")).x
+                    + buttonStyle.CalcSize(new GUIContent(">")).x
+                    + countStyle.CalcSize(new GUIContent(count)).x;
+                var spacing = Mathf.Max(GUI.skin.label.margin.right, buttonStyle.margin.left)
+                    + Mathf.Max(buttonStyle.margin.right, wrappedStyle.margin.left)
+                    + Mathf.Max(wrappedStyle.margin.right, buttonStyle.margin.left)
+                    + Mathf.Max(buttonStyle.margin.right, countStyle.margin.left);
+                var maxWidth = Mathf.Max(1f, contentWidth - LabelFieldWidth - controlsWidth - spacing);
+                GUILayout.Label(value, wrappedStyle, GUILayout.MinWidth(1f), GUILayout.MaxWidth(maxWidth),
+                    GUILayout.ExpandWidth(true));
+            }
+            else {
+                GUILayout.Label(value, wrappedStyle, GUILayout.ExpandWidth(true));
+            }
+        }
+
         /// <summary>ラベルフィールドの幅</summary>
         public static float LabelFieldWidth { get; set; } = 150.0f;
         /// <summary>ラベルフィールドのGUILayoutOption</summary>
@@ -134,28 +191,28 @@ namespace UnityDebugMenu {
         /// <returns>変更後のEnumの値</returns>
         public static T EnumArrowOrderField<T>(string label, T enumValue, ICollection<T> ignoreValues, GUIStyle style, params GUILayoutOption[] guiLayoutOptions)
             where T : Enum {
-            return LabelValueField(label, () => {
-                using (new GUILayout.HorizontalScope()) {
+            return ArrowLabelValueField(label, () => {
+                using (new GUILayout.HorizontalScope(GUILayout.ExpandHeight(true))) {
                     var diff = 0;
-
-                    if (GUILayout.Button("<", GUILayout.ExpandWidth(false))) {
-                        diff = -1;
-                    }
-
-                    GUILayout.Label(enumValue.ToString(), style, GUILayout.ExpandWidth(true));
-
-                    if (GUILayout.Button(">", GUILayout.ExpandWidth(false))) {
-                        diff = 1;
-                    }
-
                     var enumValues = ((T[])Enum.GetValues(typeof(T)))
                         .Where(x => ignoreValues == null || !ignoreValues.Contains(x))
                         .ToList();
                     var index = enumValues.IndexOf(enumValue);
-                    GUILayout.Label($"{index + 1}/{enumValues.Count}", GUI.skin.box,
-                        GUILayout.ExpandWidth(false));
+                    var count = $"{index + 1}/{enumValues.Count}";
 
-                    if (diff != 0) {
+                    if (DrawArrowButton("<")) {
+                        diff = -1;
+                    }
+
+                    DrawArrowValue(enumValue.ToString(), count, style);
+
+                    if (DrawArrowButton(">")) {
+                        diff = 1;
+                    }
+
+                    DrawArrowCount(count);
+
+                    if (diff != 0 && enumValues.Count > 0) {
                         index = (index + diff + enumValues.Count) % enumValues.Count;
                         return enumValues[index];
                     }
@@ -216,22 +273,22 @@ namespace UnityDebugMenu {
         /// <param name="guiLayoutOptions">フィールド全体のLayoutOption</param>
         /// <returns>変更後のIndex</returns>
         public static int ArrowOrderField(string label, int index, string[] valueLabels, GUIStyle style, params GUILayoutOption[] guiLayoutOptions) {
-            return LabelValueField(label, () => {
-                using (new GUILayout.HorizontalScope()) {
+            return ArrowLabelValueField(label, () => {
+                using (new GUILayout.HorizontalScope(GUILayout.ExpandHeight(true))) {
                     var diff = 0;
+                    var count = $"{index + 1}/{valueLabels.Length}";
 
-                    if (GUILayout.Button("<", GUILayout.ExpandWidth(false))) {
+                    if (DrawArrowButton("<")) {
                         diff = -1;
                     }
 
-                    GUILayout.Label(valueLabels[index], style, GUILayout.ExpandWidth(true));
+                    DrawArrowValue(valueLabels[index], count, style);
 
-                    if (GUILayout.Button(">", GUILayout.ExpandWidth(false))) {
+                    if (DrawArrowButton(">")) {
                         diff = 1;
                     }
 
-                    GUILayout.Label($"{index + 1}/{valueLabels.Length}", GUI.skin.box,
-                        GUILayout.ExpandWidth(false));
+                    DrawArrowCount(count);
 
                     if (diff != 0) {
                         index = (index + diff + valueLabels.Length) % valueLabels.Length;
