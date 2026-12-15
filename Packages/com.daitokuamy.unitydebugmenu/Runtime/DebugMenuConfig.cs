@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Linq;
 using UnityEngine;
 #if ENABLE_INPUT_SYSTEM
@@ -52,6 +52,8 @@ namespace UnityDebugMenu {
         public float menuToggleFastTouchTime = 1.0f;
         [Tooltip("DebugMenuの背面有効状態の初期値")]
         public bool startBackgroundActive = true;
+        [Tooltip("Arrow系フィールドとLabelFieldの値を起動時に折り返す")]
+        public bool startWrapFieldValues = true;
         [Tooltip("Editor上でのDebugMenuの開き方")]
         public EditorMenuOpen editorMenuOpen = new() {
             active = true,

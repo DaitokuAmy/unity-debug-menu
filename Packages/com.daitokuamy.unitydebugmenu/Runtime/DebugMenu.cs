@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using UnityEngine;
 using System.Collections.Generic;
 using System.Linq;
@@ -691,6 +691,9 @@ namespace UnityDebugMenu {
                 Destroy(gameObject);
                 return;
             }
+
+            _wrapFieldValues = Config.startWrapFieldValues;
+            _requestedWrapFieldValues = _wrapFieldValues;
 
             // Handlerの初期設定
             SetHandlerInternal(new DefaultDebugMenuHandler(Config));
