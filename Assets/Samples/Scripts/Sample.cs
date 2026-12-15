@@ -48,6 +48,8 @@ namespace Samples {
             var origin = DebugMenu.Window.DefaultRect.position;
             DebugMenu.AddWindowItem($"{WindowsPath}/Narrow Window", DrawNarrowWindow,
                 new Rect(origin + new Vector2(32f, 20f), new Vector2(340f, 235f)));
+            DebugMenu.AddWindowItem($"{WindowsPath}/LabelField Wrap", DrawLabelFieldWrap,
+                new Rect(origin + new Vector2(56f, 32f), new Vector2(240f, 245f)));
             DebugMenu.AddWindowItem($"{WindowsPath}/Dynamic Choices", DrawDynamicChoices,
                 new Vector2(0.85f, 0.7f));
             DebugMenu.AddWindowItem($"{WindowsPath}/No Scroll", DrawNoScroll,
@@ -120,6 +122,16 @@ namespace Samples {
             using (new DebugMenuUtil.LabelFieldWidthScope(80f)) {
                 _renderingMode = DebugMenuUtil.ArrowOrderField("Rendering", _renderingMode, RenderingModes);
                 DebugMenuUtil.LabelField("Width", $"{rect.width:0} GUI units");
+            }
+        }
+
+        private static void DrawLabelFieldWrap(Rect rect) {
+            GUILayout.Label("Resize the window and toggle Wrap On/Off in the Debug Menu footer.");
+
+            using (new DebugMenuUtil.LabelFieldWidthScope(150f)) {
+                DebugMenuUtil.LabelField("Window width", $"{rect.width:0}");
+                DebugMenuUtil.LabelField("Single word", "Disabled");
+                DebugMenuUtil.LabelField("Multiple words", "Deferred rendering with dynamic lighting and screen-space reflections");
             }
         }
 

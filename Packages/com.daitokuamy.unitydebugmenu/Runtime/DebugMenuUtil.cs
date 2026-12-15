@@ -54,7 +54,7 @@ namespace UnityDebugMenu {
             GUILayoutOption[] options) {
             var labelStyle = new GUIStyle(GUI.skin.label) { alignment = TextAnchor.MiddleLeft };
             var valueStyle = new GUIStyle(style ?? GUI.skin.label) {
-                wordWrap = true,
+                wordWrap = DebugMenu.WrapFieldValues,
                 fixedHeight = 0,
                 fixedWidth = 0
             };
@@ -73,7 +73,7 @@ namespace UnityDebugMenu {
                 + Mathf.Max(buttonStyle.margin.right, countStyle.margin.left);
             var candidateContent = new GUIContent();
             var valueWidth = 1f;
-            if (ArrowFieldContentWidth is float contentWidth) {
+            if (valueStyle.wordWrap && ArrowFieldContentWidth is float contentWidth) {
                 valueWidth = Mathf.Max(1f, contentWidth - LabelFieldWidth
                     - previousSize.x - nextSize.x - countSize.x - spacing);
             }
@@ -82,6 +82,7 @@ namespace UnityDebugMenu {
                     candidateContent.text = candidate;
                     valueWidth = Mathf.Max(valueWidth, valueStyle.CalcSize(candidateContent).x);
                 }
+                valueWidth = Mathf.Ceil(valueWidth);
             }
 
             var rowHeight = Mathf.Max(labelStyle.CalcSize(new GUIContent(label)).y,
@@ -102,7 +103,8 @@ namespace UnityDebugMenu {
                 var previousRect = GetCenteredArrowRect(previousSize, rowHeight, buttonStyle);
                 var movePrevious = GUI.Button(previousRect, previous, buttonStyle);
 
-                var valueRect = GUILayoutUtility.GetRect(1f, valueWidth, rowHeight, rowHeight, valueStyle,
+                var minValueWidth = valueStyle.wordWrap ? 1f : valueWidth;
+                var valueRect = GUILayoutUtility.GetRect(minValueWidth, valueWidth, rowHeight, rowHeight, valueStyle,
                     GUILayout.ExpandWidth(true));
                 valueRect.y += (valueRect.height - valueHeight) * 0.5f;
                 valueRect.height = valueHeight;
@@ -629,7 +631,19 @@ namespace UnityDebugMenu {
         /// <param name="style">Style</param>
         /// <param name="guiLayoutOptions">フィールド全体のLayoutOption</param>
         public static void LabelField(string label, string value, GUIStyle style, params GUILayoutOption[] guiLayoutOptions) {
-            LabelValueField(label, () => GUILayout.Label(value, style), guiLayoutOptions);
+            if (DebugMenu.WrapFieldValues) {
+                LabelValueField(label, () => GUILayout.Label(value, style), guiLayoutOptions);
+                return;
+            }
+
+            var valueStyle = new GUIStyle(style ?? GUI.skin.label) {
+                wordWrap = false,
+                fixedWidth = 0
+            };
+            var content = new GUIContent(value);
+            var minWidth = Mathf.Ceil(valueStyle.CalcSize(content).x);
+            LabelValueField(label, () => GUILayout.Label(content, valueStyle, GUILayout.MinWidth(minWidth)),
+                guiLayoutOptions);
         }
 
         /// <summary>

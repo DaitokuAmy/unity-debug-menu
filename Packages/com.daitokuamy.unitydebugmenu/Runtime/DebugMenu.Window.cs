@@ -45,7 +45,7 @@ namespace UnityDebugMenu {
             private static Rect GetAvailableRect(DebugMenu menu) {
                 var screenRect = menu.ScreenRect;
                 var min = screenRect.min + new Vector2(WindowSizeMargin, menu.ButtonSize * 2);
-                var max = screenRect.max - Vector2.one * WindowSizeMargin;
+                var max = screenRect.max - new Vector2(WindowSizeMargin, WindowSizeMargin + menu.FooterHeight);
                 return new Rect(min, Vector2.Max(Vector2.zero, max - min));
             }
 

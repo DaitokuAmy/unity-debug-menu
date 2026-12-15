@@ -98,6 +98,7 @@ namespace UnityDebugMenu {
                 GUILayout.BeginVertical();
 
                 for (var i = 0; i < Children.Count;) {
+                    var firstIndex = i;
                     var rowWidth = 0.0f;
                     GUILayout.BeginHorizontal();
 
@@ -106,7 +107,7 @@ namespace UnityDebugMenu {
                         rowWidth += child.GetButtonWidth() + 18;
 
                         // 幅が最大値を超えたら止める
-                        if (rowWidth > screenWidth) {
+                        if (i > firstIndex && rowWidth > screenWidth) {
                             break;
                         }
 

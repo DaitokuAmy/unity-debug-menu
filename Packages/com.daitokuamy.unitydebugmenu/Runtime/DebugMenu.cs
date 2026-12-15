@@ -119,6 +119,18 @@ namespace UnityDebugMenu {
         /// <summary>DebugMenu表示条件(高速タッチ時間)</summary>
         internal float MenuToggleFastTouchTime => Config.menuToggleFastTouchTime;
 
+        private const int DefaultScalePercent = 100;
+        private const int MinScalePercent = 50;
+        private const int MaxScalePercent = 150;
+        private const int ScaleStepPercent = 10;
+        private int _scalePercent = DefaultScalePercent;
+        private int _requestedScalePercent = DefaultScalePercent;
+        private float MenuScale => _scalePercent / (float)DefaultScalePercent;
+        private float FooterHeight => ButtonSize / MenuScale;
+        private bool _wrapFieldValues = true;
+        private bool _requestedWrapFieldValues = true;
+        internal static bool WrapFieldValues => s_instance == null || s_instance._wrapFieldValues;
+
         // 表示スケール
         internal float DrawScale {
             get {
@@ -132,7 +144,7 @@ namespace UnityDebugMenu {
                 var targetResolution = Mathf.Max(Screen.height, Screen.width);
                 scale *= targetResolution / (float)BaseResolution;
 
-                return scale;
+                return scale * MenuScale;
             }
         }
 
@@ -478,17 +490,55 @@ namespace UnityDebugMenu {
         /// メニューの描画
         /// </summary>
         private void DrawMenu() {
-            var panelStyle = DebugGuiSkin.FindStyle("menupanel") ?? DebugGuiSkin.box;
-            GUILayout.BeginVertical(panelStyle, GUILayout.Width(ScreenRect.width));
+            var panelStyle = GUI.skin.FindStyle("menupanel") ?? GUI.skin.box;
+            using (new GUILayout.VerticalScope(panelStyle, GUILayout.Width(ScreenRect.width))) {
+                DrawHeader();
 
-            DrawHeader();
-
-            if (ViewMode == Mode.All) {
-                _openItem?.Draw();
-                _defaultViewAction?.Invoke();
+                if (ViewMode == Mode.All) {
+                    _openItem?.Draw();
+                    _defaultViewAction?.Invoke();
+                }
             }
+        }
 
-            GUILayout.EndVertical();
+        private void DrawFooter() {
+            const float percentWidth = 56f;
+            const float wrapToggleWidth = 80f;
+            var margin = GUI.skin.button.margin;
+            var spacing = Mathf.Max(margin.left, margin.right);
+            var y = ScreenRect.yMax * MenuScale - ButtonSize;
+            var right = ScreenRect.xMax * MenuScale;
+            var increaseRect = new Rect(right - margin.right - ButtonSize, y, ButtonSize, ButtonSize);
+            var percentRect = new Rect(increaseRect.xMin - spacing - percentWidth, y, percentWidth, ButtonSize);
+            var decreaseRect = new Rect(percentRect.xMin - spacing - ButtonSize, y, ButtonSize, ButtonSize);
+            var wrapRect = new Rect(decreaseRect.xMin - spacing - wrapToggleWidth, y, wrapToggleWidth, ButtonSize);
+
+            var wasEnabled = GUI.enabled;
+            var previousMatrix = GUI.matrix;
+            try {
+                GUIUtility.ScaleAroundPivot(Vector2.one / MenuScale, Vector2.zero);
+                _requestedWrapFieldValues = GUI.Toggle(wrapRect, _requestedWrapFieldValues,
+                    _wrapFieldValues ? "Wrap On" : "Wrap Off", GUI.skin.button);
+
+                GUI.enabled = wasEnabled && _scalePercent > MinScalePercent;
+                if (GUI.Button(decreaseRect, "-")) {
+                    _requestedScalePercent = _scalePercent - ScaleStepPercent;
+                }
+
+                GUI.enabled = wasEnabled;
+                if (GUI.Button(percentRect, $"{_scalePercent}%")) {
+                    _requestedScalePercent = DefaultScalePercent;
+                }
+
+                GUI.enabled = wasEnabled && _scalePercent < MaxScalePercent;
+                if (GUI.Button(increaseRect, "+")) {
+                    _requestedScalePercent = _scalePercent + ScaleStepPercent;
+                }
+            }
+            finally {
+                GUI.enabled = wasEnabled;
+                GUI.matrix = previousMatrix;
+            }
         }
 
         /// <summary>
@@ -508,6 +558,24 @@ namespace UnityDebugMenu {
         /// 描画前処理
         /// </summary>
         private void BeginDraw() {
+            if (Event.current.type == EventType.Layout) {
+                _wrapFieldValues = _requestedWrapFieldValues;
+            }
+
+            // レイアウトと描画で同じ倍率を使用する
+            if (Event.current.type == EventType.Layout && _scalePercent != _requestedScalePercent) {
+                // GUI.matrix の倍率変更を相殺して、開いているWindowの画面座標を維持する
+                var rectScale = (float)_scalePercent / _requestedScalePercent;
+                _scalePercent = _requestedScalePercent;
+                CalcScreenRect();
+                foreach (var window in _debugWindows) {
+                    if (window.IsOpen) {
+                        var rect = window.WindowRect;
+                        window.WindowRect = new Rect(rect.position * rectScale, rect.size * rectScale);
+                    }
+                }
+            }
+
             // Matrix設定
             GUIUtility.ScaleAroundPivot(Vector2.one * DrawScale, Vector2.zero);
 
@@ -515,14 +583,6 @@ namespace UnityDebugMenu {
             // Resolutionの更新
             CalcScreenRect();
 #endif
-        }
-
-        /// <summary>
-        /// 描画後処理
-        /// </summary>
-        private void EndDraw() {
-            // スケール戻す
-            GUI.matrix = Matrix4x4.identity;
         }
 
         /// <summary>
@@ -573,7 +633,7 @@ namespace UnityDebugMenu {
             var currentFontSize = DebugGuiSkin.label.fontSize;
             GUI.skin.label.fontSize = (int)ButtonSize - DebugGuiSkin.label.margin.vertical;
             var str = _openItem != null ? _openItem.FullPath : "";
-            GUILayout.Label(str, GUILayout.Width(ScreenRect.width - 230.0f),
+            GUILayout.Label(str, GUILayout.Width(Mathf.Max(0f, ScreenRect.width - 230.0f)),
                 GUILayout.Height(ButtonSize));
             GUI.skin.label.fontSize = currentFontSize;
 
@@ -711,28 +771,29 @@ namespace UnityDebugMenu {
 #endif
 
             var previousSkin = GUI.skin;
+            var previousMatrix = GUI.matrix;
             GUI.skin = DebugGuiSkin ?? previousSkin;
             try {
                 BeginDraw();
 
-                using (new GUILayout.HorizontalScope()) {
-                    // SafeArea
-                    GUILayout.Space(ScreenRect.xMin);
-
-                    using (new GUILayout.VerticalScope()) {
-                        // SafeArea
-                        GUILayout.Space(ScreenRect.yMin);
-
-                        if (_visible) {
+                if (_visible) {
+                    using (new GUILayout.HorizontalScope()) {
+                        GUILayout.Space(ScreenRect.xMin);
+                        using (new GUILayout.VerticalScope()) {
+                            GUILayout.Space(ScreenRect.yMin);
                             DrawMenu();
                             DrawWindow();
                         }
+                    }
+
+                    if (ViewMode == Mode.All) {
+                        DrawFooter();
                     }
                 }
             }
             finally {
                 GUI.skin = previousSkin;
-                EndDraw();
+                GUI.matrix = previousMatrix;
             }
         }
     }
